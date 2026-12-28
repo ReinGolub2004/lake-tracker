@@ -1,0 +1,58 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lake Tracker</title>
+  <link rel="stylesheet" href="{% static 'lakes/style.css' %}">
+</head>
+<body>
+  <header>
+    <h1>Lake Tracker</h1>
+    <p>Is today normal for this time of year?</p>
+  </header>
+
+  <main>
+    {% for row in rows %}
+      <article class="lake">
+        <div class="place">
+          <h2>{{ row.lake.name }}</h2>
+          <p>{{ row.lake.state }}</p>
+        </div>
+
+        {% if row.latest %}
+          <div class="level">
+            <p class="value">{{ row.latest.value|floatformat:2 }} <span>ft</span></p>
+            <p>{{ row.latest.date }}</p>
+          </div>
+
+          {% if row.pct is not None %}
+            <div class="compare {{ row.label|slugify }}">
+              <p class="label">{{ row.label }}</p>
+              <div class="scale" aria-hidden="true">
+                <span class="marker" style="left: {{ row.pct|floatformat:0 }}%"></span>
+              </div>
+              <p>
+                {% if row.pct == 0 %}
+                  No past reading for this time of year was lower
+                {% else %}
+                  Higher than {{ row.pct|floatformat:0 }}% of past readings for this time of year
+                {% endif %}
+              </p>
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="empty">No readings yet</p>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="empty">No lakes have been added yet.</p>
+    {% endfor %}
+  </main>
+
+  <footer>
+    <p>Water levels are daily averages from the U.S. Geological Survey. Recent values can be revised.</p>
+  </footer>
+</body>
+</html>
