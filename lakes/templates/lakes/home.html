@@ -17,7 +17,7 @@
     {% for row in rows %}
       <article class="lake">
         <div class="place">
-          <h2>{{ row.lake.name }}</h2>
+          <h2><a href="/lakes/{{ row.lake.id }}/">{{ row.lake.name }}</a></h2>
           <p>{{ row.lake.state }}</p>
         </div>
 

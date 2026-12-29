@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404
 from django.http import HttpResponse
 from lakes.models import Lake, Reading
-from lakes.stats import past_levels, percentile, label
+from lakes.stats import past_levels, percentile, label, normal_range, past_levels_from
 from datetime import date, timedelta
 
 # Create your views here.
@@ -50,6 +50,18 @@ def lake_detail(request, lake_id):
         station__lake=lake, type = "level", date__gte=start
     ).order_by("date")
 
+    history = dict(Reading.objects.filter(
+        station__lake=lake, type="level").values_list("date", "value")
+        )
+    
+    points = []
+    for reading in readings:
+        levels = past_levels_from(history, reading.date)
+        low, high = normal_range(levels)
 
-    return render(request, "lakes/detail.html", {"lake" : lake, "readings" : readings})
+        points.append({"date" : reading.date, "level" : reading.value, "low" : low, "high" : high})
+        
+
+
+    return render(request, "lakes/detail.html", {"lake" : lake, "days" : days, "points": points})
 

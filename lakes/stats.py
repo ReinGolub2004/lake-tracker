@@ -51,3 +51,25 @@ def label(pct):
         return "High"
 
     return "Very high"
+
+def normal_range(levels):
+    if not levels:
+        return None, None
+
+    sorted_levels = sorted(levels)
+
+    lower_band = sorted_levels[len(levels) // 4]
+    upper_band = sorted_levels[len(levels) * 3 // 4]
+
+    return lower_band, upper_band
+
+
+def past_levels_from(history, day):
+    levels = []
+    for year in range(day.year - 20, day.year):
+        center = day.replace(year=year)
+        for offset in range(-7, 8):
+            level = history.get(center + timedelta(days=offset))
+            if level is not None:
+                levels.append(level)
+    return levels
