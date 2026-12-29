@@ -14,18 +14,8 @@ def home(request):
 
 def lake_detail(request, lake_id):
     lake = get_object_or_404(Lake, id=lake_id)
-    days = request.GET.get("days", 30)
-
-    try:
-        days = int(days)
-    except ValueError:
-        days = 30
-
-    if days not in [30, 90, 180, 360]:
-        days = 30
-
     today = date.today()
-    start = today - timedelta(days)
+    start = today - timedelta(days=360)
 
 
     
@@ -46,5 +36,5 @@ def lake_detail(request, lake_id):
         
 
 
-    return render(request, "lakes/detail.html", {"lake" : lake, "days" : days, "points": points})
+    return render(request, "lakes/detail.html", {"lake" : lake, "points": points})
 

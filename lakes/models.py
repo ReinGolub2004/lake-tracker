@@ -14,6 +14,7 @@ class Station(models.Model):
     gauge_number = models.CharField(max_length=100)
     parameter_code = models.CharField(max_length=10, blank=True, default="")
     is_active = models.BooleanField(default=True)
+    statistic_id = models.CharField(max_length=5, default="00003")
 
     def __str__(self):
         return f"{self.lake} - {self.source} {self.gauge_number}"
@@ -42,3 +43,4 @@ class LakeStatus(models.Model):
     date = models.DateField()
     percentile = models.FloatField()
     label = models.CharField(max_length=50)
+    years = models.IntegerField(default=0)

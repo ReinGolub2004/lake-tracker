@@ -51,9 +51,12 @@
                 Higher than {{ status.percentile|floatformat:0 }}% of past readings for this time of year
               {% endif %}
             </p>
+            {% if status.years and status.years < 10 %}
+              <p class="short">Short history: only {{ status.years }} past year{{ status.years|pluralize }} to compare with</p>
+            {% endif %}
           </div>
         {% else %}
-          <p class="empty">No readings yet</p>
+          <p class="empty">Not enough readings yet</p>
         {% endif %}
       </article>
       {% endwith %}
@@ -64,7 +67,7 @@
   </main>
 
   <footer>
-    <p>Water levels are daily averages from the U.S. Geological Survey. Recent values can be revised.</p>
+    <p>Water levels are daily readings from the U.S. Geological Survey. Recent values can be revised.</p>
   </footer>
 </body>
 </html>

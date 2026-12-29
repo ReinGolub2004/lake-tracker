@@ -34,12 +34,16 @@ class Command(BaseCommand):
 
         group_size = max(1, MAX_ROWS // (days + 1))
 
-        for i in range(0, len(stations), group_size):
-            group = stations[i:i + group_size]
-            count = self.collect_group(group, start, today)
-            print(len(group), "stations,", count, "readings")
+        # One request can only ask for one statistic, so do them one at a time
+        for statistic in sorted({station.statistic_id for station in stations}):
+            same = [station for station in stations if station.statistic_id == statistic]
 
-    def collect_group(self, group, start, today):
+            for i in range(0, len(same), group_size):
+                group = same[i:i + group_size]
+                count = self.collect_group(group, statistic, start, today)
+                print(len(group), "stations,", count, "readings")
+
+    def collect_group(self, group, statistic, start, today):
         # 1. Build the list of gauges, and a dict to find each station again
         ids = []
         codes = set()
@@ -55,7 +59,7 @@ class Command(BaseCommand):
             "f": "json",
             "monitoring_location_id": ",".join(ids),
             "parameter_code": ",".join(codes),
-            "statistic_id": "00003",
+            "statistic_id": statistic,
             "datetime": f"{start}/{today}",
             "limit": 50000,
         }
