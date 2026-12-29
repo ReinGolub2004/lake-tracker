@@ -1,7 +1,8 @@
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404
 from django.http import HttpResponse
 from lakes.models import Lake, Reading
 from lakes.stats import past_levels, percentile, label
+from datetime import date, timedelta
 
 # Create your views here.
 
@@ -28,4 +29,27 @@ def home(request):
         
     return render(request, "lakes/home.html", {"rows": rows})
 
+def lake_detail(request, lake_id):
+    lake = get_object_or_404(Lake, id=lake_id)
+    days = request.GET.get("days", 30)
+
+    try:
+        days = int(days)
+    except ValueError:
+        days = 30
+
+    if days not in [30, 90, 180, 360]:
+        days = 30
+
+    today = date.today()
+    start = today - timedelta(days)
+
+
+    
+    readings = Reading.objects.filter(
+        station__lake=lake, type = "level", date__gte=start
+    ).order_by("date")
+
+
+    return render(request, "lakes/detail.html", {"lake" : lake, "readings" : readings})
 

@@ -16,9 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from lakes.views import home
+from lakes.views import home, lake_detail
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', home),
+    path('lakes/<int:lake_id>/', lake_detail),
 ]

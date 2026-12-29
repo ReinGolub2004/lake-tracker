@@ -1,0 +1,6 @@
+<h1>{{ lake.name }}, {{ lake.state }}</h1>
+<ul>
+  {% for reading in readings %}
+    <li>{{ reading.date }}: {{ reading.value }} ft</li>
+  {% endfor %}
+</ul>
