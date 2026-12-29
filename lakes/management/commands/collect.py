@@ -8,18 +8,30 @@ from lakes.models import Reading, Station
 URL = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items"
 MAX_ROWS = 40000
 
+# Extra sensors at a gauge that don't measure the lake itself
+SKIP_SERIES = {
+    "6d341896700346f6b9e8f8f2c4311303",  # Wind Lake, below the dam
+    "bdaf7b5335194a37b294405269311261",  # Lake Murray, emergency spillway
+}
+
 
 class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--days", type=int, default=7)
+        parser.add_argument("--new", action="store_true")
 
     def handle(self, *args, **options):
         days = options["days"]
         today = date.today()
         start = today - timedelta(days=days)
 
-        stations = list(Station.objects.filter(source="USGS", is_active=True))
+        stations = Station.objects.filter(source="USGS", is_active=True)
+        if options["new"]:
+            # Only stations that have no readings yet
+            stations = stations.filter(reading__isnull=True)
+        stations = list(stations)
+
         group_size = max(1, MAX_ROWS // (days + 1))
 
         for i in range(0, len(stations), group_size):
@@ -55,6 +67,8 @@ class Command(BaseCommand):
         readings = {}
         for feature in data["features"]:
             info = feature["properties"]
+            if info["time_series_id"] in SKIP_SERIES:
+                continue
             station = lookup.get((info["monitoring_location_id"], info["parameter_code"]))
             if station is None or info["value"] is None:
                 continue

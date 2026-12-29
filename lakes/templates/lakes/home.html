@@ -14,12 +14,23 @@
   </header>
 
   <main>
-    {% for lake in lakes %}
+    {% regroup lakes|dictsort:"state" by state as states %}
+
+    {% if states|length > 1 %}
+      <nav class="states" aria-label="Jump to a state">
+        {% for state in states %}
+          <a href="#{{ state.grouper }}">{{ state.grouper }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
+
+    {% for state in states %}
+      <h2 class="state" id="{{ state.grouper }}">{{ state.grouper }} <span>{{ state.list|length }}</span></h2>
+      {% for lake in state.list %}
       {% with status=lake.lakestatus %}
       <article class="lake">
         <div class="place">
-          <h2><a href="/lakes/{{ lake.id }}/">{{ lake.name }}</a></h2>
-          <p>{{ lake.state }}</p>
+          <h3><a href="/lakes/{{ lake.id }}/">{{ lake.name }}</a></h3>
         </div>
 
         {% if status %}
@@ -46,6 +57,7 @@
         {% endif %}
       </article>
       {% endwith %}
+      {% endfor %}
     {% empty %}
       <p class="empty">No lakes have been added yet.</p>
     {% endfor %}
