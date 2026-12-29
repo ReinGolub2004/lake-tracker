@@ -36,3 +36,9 @@ class Reading(models.Model):
     def __str__(self):
         return f"{self.station} {self.date} {self.type}: {self.value}"
     
+class LakeStatus(models.Model):
+    lake = models.OneToOneField(Lake, on_delete=models.CASCADE)
+    level = models.FloatField()
+    date = models.DateField()
+    percentile = models.FloatField()
+    label = models.CharField(max_length=50)

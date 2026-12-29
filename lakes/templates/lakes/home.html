@@ -14,38 +14,38 @@
   </header>
 
   <main>
-    {% for row in rows %}
+    {% for lake in lakes %}
+      {% with status=lake.lakestatus %}
       <article class="lake">
         <div class="place">
-          <h2><a href="/lakes/{{ row.lake.id }}/">{{ row.lake.name }}</a></h2>
-          <p>{{ row.lake.state }}</p>
+          <h2><a href="/lakes/{{ lake.id }}/">{{ lake.name }}</a></h2>
+          <p>{{ lake.state }}</p>
         </div>
 
-        {% if row.latest %}
+        {% if status %}
           <div class="level">
-            <p class="value">{{ row.latest.value|floatformat:2 }} <span>ft</span></p>
-            <p>{{ row.latest.date }}</p>
+            <p class="value">{{ status.level|floatformat:2 }} <span>ft</span></p>
+            <p>{{ status.date }}</p>
           </div>
 
-          {% if row.pct is not None %}
-            <div class="compare {{ row.label|slugify }}">
-              <p class="label">{{ row.label }}</p>
-              <div class="scale" aria-hidden="true">
-                <span class="marker" style="left: {{ row.pct|floatformat:0 }}%"></span>
-              </div>
-              <p>
-                {% if row.pct == 0 %}
-                  No past reading for this time of year was lower
-                {% else %}
-                  Higher than {{ row.pct|floatformat:0 }}% of past readings for this time of year
-                {% endif %}
-              </p>
+          <div class="compare {{ status.label|slugify }}">
+            <p class="label">{{ status.label }}</p>
+            <div class="scale" aria-hidden="true">
+              <span class="marker" style="left: {{ status.percentile|floatformat:0 }}%"></span>
             </div>
-          {% endif %}
+            <p>
+              {% if status.percentile == 0 %}
+                No past reading for this time of year was lower
+              {% else %}
+                Higher than {{ status.percentile|floatformat:0 }}% of past readings for this time of year
+              {% endif %}
+            </p>
+          </div>
         {% else %}
           <p class="empty">No readings yet</p>
         {% endif %}
       </article>
+      {% endwith %}
     {% empty %}
       <p class="empty">No lakes have been added yet.</p>
     {% endfor %}
