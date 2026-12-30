@@ -2,13 +2,21 @@ from datetime import timedelta
 from .models import Reading
 
 
+def same_day(day, year):
+    """This month and day in another year. February 29 becomes February 28."""
+    try:
+        return day.replace(year=year)
+    except ValueError:
+        return day.replace(year=year, day=28)
+
+
 def past_levels(station, day):
     values = []
 
     for year in range(day.year - 20, day.year):
 
         
-        center = day.replace(year=year)
+        center = same_day(day, year)
 
         readings = Reading.objects.filter(
             station=station,
@@ -67,7 +75,7 @@ def normal_range(levels):
 def past_levels_from(history, day):
     levels = []
     for year in range(day.year - 20, day.year):
-        center = day.replace(year=year)
+        center = same_day(day, year)
         for offset in range(-7, 8):
             level = history.get(center + timedelta(days=offset))
             if level is not None:

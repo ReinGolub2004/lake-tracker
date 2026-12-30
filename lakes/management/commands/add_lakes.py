@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import requests
 from django.core.management.base import BaseCommand, CommandError
 
+from lakes.finding import find_lake
 from lakes.models import Lake, Station
 
 URL = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/combined-metadata/items"
@@ -22,12 +23,7 @@ SKIP = ["UBC Dam", "LBC Dam", "RICHELIEU R"]
 
 # Gauges to leave out by number, and why
 SKIP_GAUGES = {
-    "02427505": "river: Alabama River at Millers Ferry Dam",
     "15502000": "creek: Fish Creek, Alaska",
-    "02335810": "river: Chattahoochee River at Morgan Falls Dam",
-    "02343801": "river: Chattahoochee River near Columbia",
-    "02196999": "river: Savannah River at New Savannah Lock and Dam",
-    "02196483": "river: Savannah River at Stevens Creek Dam",
     "07352895": "bayou: Black Lake Bayou",
     "07027005": "bayou below the Reelfoot Lake spillway",
     "02172001": "below the dam: Lake Moultrie tailrace",
@@ -46,8 +42,49 @@ SKIP_GAUGES = {
     "04294500": "Lake Champlain is already in under New York",
 }
 
+# Lakes behind river dams. USGS files these gauges as rivers, so the lake
+# search misses them. Each one is on the lake side of its dam, and the code
+# is the one that measures the lake.
+RIVER_LAKES = {
+    "02428400": ("Claiborne Lake", "00065"),
+    "02421350": ("Woodruff Lake", "00065"),
+    "02466030": ("Warrior Lake", "00065"),
+    "02467000": ("Demopolis Lake", "00065"),
+    "02447025": ("Gainesville Lake", "00065"),
+    "02444160": ("Aliceville Lake", "00065"),
+    "02462500": ("Bankhead", "00065"),
+    "02462951": ("Holt", "00065"),
+    "02313230": ("Lake Rousseau", "00065"),
+    "02243959": ("Rodman Reservoir", "00065"),
+    "02335810": ("Bull Sluice Lake", "00062"),
+    "02343801": ("Lake George W. Andrews", "00062"),
+    "02196483": ("Stevens Creek Reservoir", "00062"),
+    "02196999": ("Savannah River (New Savannah Bluff Pool)", "00065"),
+    "08057300": ("White Rock Lake", "00065"),
+    "06466700": ("Lewis and Clark Lake", "00065"),
+    "08027700": ("Anacoco Lake", "00065"),
+    "01105606": ("Whitmans Pond", "00065"),
+    "12325000": ("Georgetown Lake", "62615"),
+    "05578300": ("Clinton Lake", "00065"),
+    "03021518": ("Union City Reservoir", "62615"),
+    "15278000": ("Eklutna Lake", "00065"),
+    "12039500": ("Lake Quinault", "00065"),
+    "0208706575": ("Beaverdam Lake", "00062"),
+    "02437100": ("Aberdeen Lake", "00065"),
+    "02441390": ("Columbus Lake", "00065"),
+    "05437645": ("Rock River (Rockford Pool)", "00065"),
+    "05443000": ("Rock River (Sinnissippi Pool)", "00065"),
+    "03085730": ("Ohio River (Emsworth Pool)", "00065"),
+    "03108490": ("Ohio River (Montgomery Pool)", "00065"),
+    "03293551": ("Ohio River (McAlpine Pool)", "00065"),
+    "03073750": ("Monongahela River (Maxwell Pool)", "00065"),
+    "03074998": ("Monongahela River (Charleroi Pool)", "00065"),
+    "03062998": ("Monongahela River (Point Marion Pool)", "00065"),
+}
+
 # Names the rules in short_name can't fix
 RENAME = {
+    "02427505": "Dannelly Reservoir",
     "07362591": "Lake Winona",
     "09398300": "C.C. Cragin Reservoir",
     "10337000": "Lake Tahoe",
@@ -157,15 +194,23 @@ class Command(BaseCommand):
 
         response = requests.get(URL, params=params, timeout=120)
         response.raise_for_status()
-        data = response.json()
+        features = response.json()["features"]
+
+        # Then ask for the river gauges that are really lakes
+        del params["site_type_code"]
+        params["monitoring_location_id"] = ",".join(f"USGS-{number}" for number in RIVER_LAKES)
+        response = requests.get(URL, params=params, timeout=120)
+        response.raise_for_status()
+        features += response.json()["features"]
 
         # 2. Keep current water levels with enough years of history
         cutoff = date.today() - timedelta(days=7)
         first_year = date.today().year - MIN_YEARS
 
         gauges = {}
-        for feature in data["features"]:
+        for feature in features:
             info = feature["properties"]
+            info["place"] = (feature.get("geometry") or {}).get("coordinates")
             if info["state_name"] not in STATES:
                 continue
             if any(text in info["monitoring_location_name"] for text in SKIP):
@@ -173,6 +218,9 @@ class Command(BaseCommand):
             if info["monitoring_location_number"] in SKIP_GAUGES:
                 continue
             if info["parameter_code"] not in LEVEL_CODES:
+                continue
+            river = RIVER_LAKES.get(info["monitoring_location_number"])
+            if river and info["parameter_code"] != river[1]:
                 continue
             if info["statistic_id"] not in STATISTICS:
                 continue
@@ -196,17 +244,26 @@ class Command(BaseCommand):
         best = {}
         for number, (rank, info) in gauges.items():
             name = RENAME.get(number) or short_name(info["monitoring_location_name"])
+            if number in RIVER_LAKES:
+                name = RIVER_LAKES[number][0]
             key = (STATES[info["state_name"]], name)
             if key not in best or info["begin"] < best[key]["begin"]:
                 best[key] = info
 
         # 4. Leave out lakes that are already in the database
         have_gauges = set(Station.objects.filter(source="USGS").values_list("gauge_number", flat=True))
-        have_lakes = set(Lake.objects.values_list("state", "name"))
+        have_lakes = set(Station.objects.values_list("lake__state", "lake__name"))
 
         new = 0
         for (state, name), info in sorted(best.items()):
             number = info["monitoring_location_number"]
+            longitude, latitude = info["place"] or (None, None)
+
+            # Give lakes we already have their location
+            if number in have_gauges and options["save"]:
+                Lake.objects.filter(
+                    station__source="USGS", station__gauge_number=number, latitude=None
+                ).update(latitude=latitude, longitude=longitude)
             if number in have_gauges or (state, name) in have_lakes:
                 continue
 
@@ -214,7 +271,11 @@ class Command(BaseCommand):
             print(state, name, "|", number, info["parameter_code"], info["statistic_id"], info["begin"][:4])
 
             if options["save"]:
-                lake, created = Lake.objects.get_or_create(name=name, state=state)
+                lake = find_lake(name, state, latitude, longitude)
+                if lake is None:
+                    lake = Lake.objects.create(
+                        name=name, state=state, latitude=latitude, longitude=longitude
+                    )
                 Station.objects.get_or_create(
                     lake=lake,
                     source="USGS",

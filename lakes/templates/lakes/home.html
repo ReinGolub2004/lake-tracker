@@ -14,19 +14,31 @@
   </header>
 
   <main>
-    {% regroup lakes|dictsort:"state" by state as states %}
+    <form class="search" role="search">
+      <label for="search">Find a lake</label>
+      <input id="search" type="search" placeholder="Try Guntersville" autocomplete="off">
+      <p id="found" aria-live="polite">Search every named lake in the U.S.</p>
+    </form>
+    <div id="results"></div>
 
-    {% if states|length > 1 %}
-      <nav class="states" aria-label="Jump to a state">
-        {% for state in states %}
-          <a href="#{{ state.grouper }}">{{ state.grouper }}</a>
-        {% endfor %}
-      </nav>
-    {% endif %}
+    <div id="all">
 
-    {% for state in states %}
-      <h2 class="state" id="{{ state.grouper }}">{{ state.grouper }} <span>{{ state.list|length }}</span></h2>
-      {% for lake in state.list %}
+    <section class="summary" aria-label="Lakes today">
+      <p><strong class="low">{{ summary.low }}</strong> lower than usual</p>
+      <p><strong class="normal">{{ summary.normal }}</strong> normal</p>
+      <p><strong class="high">{{ summary.high }}</strong> higher than usual</p>
+    </section>
+
+    <h2 class="pick">Pick a state</h2>
+    <nav class="states" aria-label="States">
+      {% for row in states %}
+        <a href="/?state={{ row.state }}#lakes" {% if row.state == state %}aria-current="page"{% endif %}>{{ row.state }}<span>{{ row.lakes }}</span></a>
+      {% endfor %}
+    </nav>
+
+    {% if state %}
+      <h2 class="state" id="lakes">{{ state }} <span>{{ lakes|length }}</span></h2>
+      {% for lake in lakes %}
       {% with status=lake.lakestatus %}
       <article class="lake">
         <div class="place">
@@ -39,6 +51,9 @@
             <p>{{ status.date }}</p>
           </div>
 
+          {% if status.percentile is None %}
+            <p class="wait">Not enough past years to compare yet</p>
+          {% else %}
           <div class="compare {{ status.label|slugify }}">
             <p class="label">{{ status.label }}</p>
             <div class="scale" aria-hidden="true">
@@ -55,19 +70,20 @@
               <p class="short">Short history: only {{ status.years }} past year{{ status.years|pluralize }} to compare with</p>
             {% endif %}
           </div>
+          {% endif %}
         {% else %}
-          <p class="empty">Not enough readings yet</p>
+          <p class="empty">No water level yet</p>
         {% endif %}
       </article>
       {% endwith %}
       {% endfor %}
-    {% empty %}
-      <p class="empty">No lakes have been added yet.</p>
-    {% endfor %}
+    {% endif %}
+    </div>
   </main>
 
   <footer>
-    <p>Water levels are daily readings from the U.S. Geological Survey. Recent values can be revised.</p>
+    <p>Water levels are daily readings from the U.S. Geological Survey, Bureau of Reclamation, NOAA, Texas Water Development Board, and the Iowa Environmental Mesonet of Iowa State University. Recent values can be revised, so don't rely on them for safety or navigation.</p>
   </footer>
+  <script src="{% static 'lakes/search.js' %}"></script>
 </body>
 </html>

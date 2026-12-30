@@ -12,6 +12,8 @@ MAX_ROWS = 40000
 SKIP_SERIES = {
     "6d341896700346f6b9e8f8f2c4311303",  # Wind Lake, below the dam
     "bdaf7b5335194a37b294405269311261",  # Lake Murray, emergency spillway
+    "217ee0168e0841a39e37e102c9bc35d8",  # Columbus Lake, below the dam
+    "7ee70158f3a94538a78ddc44828a7a3f",  # Aberdeen Lake, below the dam
 }
 
 
@@ -40,7 +42,12 @@ class Command(BaseCommand):
 
             for i in range(0, len(same), group_size):
                 group = same[i:i + group_size]
-                count = self.collect_group(group, statistic, start, today)
+                # One failed request shouldn't stop the other groups
+                try:
+                    count = self.collect_group(group, statistic, start, today)
+                except (requests.RequestException, ValueError, KeyError) as error:
+                    print("Problem with", len(group), "stations -", type(error).__name__, str(error)[:120])
+                    continue
                 print(len(group), "stations,", count, "readings")
 
     def collect_group(self, group, statistic, start, today):

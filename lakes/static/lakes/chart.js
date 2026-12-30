@@ -284,7 +284,10 @@
     shown.textContent = `${longDate(from)} to ${longDate(to)}`;
     const days = Math.round((to - from) / DAY);
     buttons.forEach((button) => {
-      const wanted = Math.min(Number(button.dataset.days) || Infinity, Math.round((end - begin) / DAY));
+      const all = Math.round((end - begin) / DAY);
+      const wanted = Number(button.dataset.days) || all;
+      // With a short history, "90 days" would show the same thing as "All"
+      button.disabled = wanted > all;
       button.setAttribute("aria-pressed", Math.abs(to - end) < DAY / 2 && days === wanted);
     });
   }

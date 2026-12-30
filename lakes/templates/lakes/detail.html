@@ -11,11 +11,12 @@
   <header>
     <p class="back"><a href="/">All lakes</a></p>
     <h1>{{ lake.name }}, {{ lake.state }}</h1>
+    {% if lake.county %}<p>{{ lake.county }}{% if lake.state != "PR" and lake.state != "LA" and lake.state != "AK" %} County{% endif %}</p>{% endif %}
     {% with latest=points|last %}
       {% if latest %}
         <p>
           {{ latest.level|floatformat:2 }} ft on {{ latest.date }}.
-          {% if latest.low is not None %}
+          {% if latest.low is not None and lake.lakestatus.years >= 3 %}
             {% if latest.level < latest.low %}
               <strong class="status low">Below normal</strong> for this time of year.
             {% elif latest.level > latest.high %}
@@ -81,12 +82,40 @@
       {{ points|json_script:"points" }}
       <script src="{% static 'lakes/chart.js' %}"></script>
     {% else %}
-      <p class="note">No readings for these dates yet.</p>
+      {% if lake.station_set.exists %}
+        <p class="note">No readings for these dates yet.</p>
+      {% else %}
+        <p class="note">There's no public water level for this lake yet.</p>
+      {% endif %}
+    {% endif %}
+    {% if flow|length > 1 %}
+      <section class="flow">
+        <h2>Water through the dam, in cubic feet per second</h2>
+        <p id="flow-now" class="shown"></p>
+        <div id="flow-chart" class="chart" data-zone="{{ zone }}"></div>
+        <p class="note">Each step is one hour, for the past week. More water through the dam usually means more current. Dams can change without warning, so check the operator's own numbers before you go.</p>
+        <details>
+          <summary>Show the past day by hour</summary>
+          <table><thead><tr><th>Hour</th><th>Cubic feet per second</th></tr></thead><tbody id="flow-table"></tbody></table>
+        </details>
+        {{ flow|json_script:"flow-points" }}
+        <script src="{% static 'lakes/flow.js' %}"></script>
+      </section>
+    {% endif %}
+
+    {% if lake.latitude is not None %}
+      <section class="weather" id="weather" data-url="/lakes/{{ lake.id }}/weather/">
+        <h2>Weather, compared with the past 20 years</h2>
+        <p id="weather-note" class="shown" aria-live="polite">Loading the weather. The first time for an area takes a few seconds.</p>
+        <div id="weather-body"></div>
+        <p class="note">From NASA POWER, for an area about 35 miles across, so a storm on the lake itself may not match.</p>
+      </section>
+      <script src="{% static 'lakes/weather.js' %}"></script>
     {% endif %}
   </main>
 
   <footer>
-    <p>Water levels are daily readings from the U.S. Geological Survey. Recent values can be revised.</p>
+    <p>{% with source=lake.station_set.first.source %}{% if source %}Water levels from {% if source == "USBR" %}the U.S. Bureau of Reclamation{% elif source == "NOAA" %}NOAA{% elif source == "TWDB" %}the Texas Water Development Board{% elif source == "IEM" %}National Weather Service gauges, through the Iowa Environmental Mesonet of Iowa State University{% else %}the U.S. Geological Survey{% endif %}.{% endif %}{% endwith %} Recent values can be revised, so don't rely on them for safety or navigation.</p>
   </footer>
 </body>
 </html>

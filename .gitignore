@@ -3,3 +3,7 @@ __pycache__/
 db.sqlite3
 .env
 collect.log
+backfill.log
+load.log
+flow.log
+weather.log
